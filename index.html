@@ -308,6 +308,16 @@ Now re[G]vealed in [Bm]You our [A]Christ</textarea>
         const notesSharp = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
         const notesFlat  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
 
+        // Centrale definitie voor akkoord- en toonsoortpatronen (1 bron van waarheid)
+        const NOTE_PATTERN = '[A-G][#b]?';
+        const CHORD_MODIFIER_PATTERN = '(?:maj|min|dim|aug|sus|add|m|M|[oø°+\\-]|[0-9]|\\([^)]+\\))*';
+        const SINGLE_CHORD_PATTERN = `${NOTE_PATTERN}${CHORD_MODIFIER_PATTERN}(?:\\/${NOTE_PATTERN}${CHORD_MODIFIER_PATTERN})?`;
+
+        const CHORD_PARSE_REGEX = new RegExp(`^(${NOTE_PATTERN})(${CHORD_MODIFIER_PATTERN})(?:\\/(${NOTE_PATTERN})(${CHORD_MODIFIER_PATTERN}))?$`);
+        const CHORD_EXACT_REGEX = new RegExp(`^${SINGLE_CHORD_PATTERN}$`);
+        const CHORD_GLOBAL_REGEX = new RegExp(SINGLE_CHORD_PATTERN, 'g');
+        const KEY_DIRECTIVE_REGEX = new RegExp(`\\{key:\\s*\\[?(${NOTE_PATTERN})(m?)\\]?\\s*\\}`, 'gi');
+
         function toggleTheme() {
             const html = document.documentElement;
             const currentTheme = html.getAttribute('data-theme');
@@ -398,15 +408,16 @@ Now re[G]vealed in [Bm]You our [A]Christ</textarea>
         }
 
         function transposeChord(chord, semitones) {
-            const match = chord.match(/^([A-G][#b]?)(.*?)(\/[A-G][#b]?)?$/);
+            const match = chord.match(CHORD_PARSE_REGEX);
             if (!match) return chord;
 
-            let root = match[1];
-            let suffix = match[2] || '';
-            let bass = match[3] || '';
+            const root = match[1];
+            const suffix = match[2] || '';
+            const bassNote = match[3] || '';
+            const bassSuffix = match[4] || '';
 
-            let transposedRoot = shiftNote(root, semitones);
-            let transposedBass = bass ? '/' + shiftNote(bass.substring(1), semitones) : '';
+            const transposedRoot = shiftNote(root, semitones);
+            const transposedBass = bassNote ? '/' + shiftNote(bassNote, semitones) + bassSuffix : '';
 
             return transposedRoot + suffix + transposedBass;
         }
@@ -446,11 +457,9 @@ Now re[G]vealed in [Bm]You our [A]Christ</textarea>
         }
 
         function transposeKeyDirective(text, semitones) {
-            return text.replace(/\{key:\s*\[?([A-G][#b]?m?)\]?\s*\}/gi, (match, keyVal) => {
-                const isMinor = keyVal.endsWith('m') && !keyVal.endsWith('dim');
-                const root = isMinor ? keyVal.slice(0, -1) : keyVal;
-                const transposedRoot = transposeChord(root, semitones);
-                return `{key: ${transposedRoot}${isMinor ? 'm' : ''}}`;
+            return text.replace(KEY_DIRECTIVE_REGEX, (match, root, minorFlag) => {
+                const transposedRoot = shiftNote(root, semitones);
+                return `{key: ${transposedRoot}${minorFlag || ''}}`;
             });
         }
 
@@ -460,22 +469,11 @@ Now re[G]vealed in [Bm]You our [A]Christ</textarea>
             if (/^\{(SOT|EOT)\}$/i.test(trimmed)) return false;
 
             const tokens = trimmed.split(/\s+/);
-            return tokens.every(token =>
-                /^[A-G][#b]?(m|maj|min|dim|aug|sus|add|[0-9])*(\/[A-G][#b]?(m|maj|min|dim|aug|sus|add|[0-9])*)?$/.test(token)
-            );
+            return tokens.every(token => CHORD_EXACT_REGEX.test(token));
         }
 
         function transposeChordLine(line, semitones) {
-            return line.replace(/([A-G][#b]?(?:m|maj|min|dim|aug|sus|add|[0-9])*(?:\/[A-G][#b]?(?:m|maj|min|dim|aug|sus|add|[0-9])*)?)/g, (match) => {
-                const parts = match.split('/');
-                const mainTransposed = transposeChord(parts[0], semitones);
-                if (parts.length === 1) return mainTransposed;
-
-                const bassMatch = parts[1].match(/^([A-G][#b]?)(.*)$/);
-                if (!bassMatch) return match;
-                const transposedBass = transposeChord(bassMatch[1], semitones) + (bassMatch[2] || '');
-                return `${mainTransposed}/${transposedBass}`;
-            });
+            return line.replace(CHORD_GLOBAL_REGEX, (match) => transposeChord(match, semitones));
         }
 
         function transposeChordLines(text, semitones) {
@@ -513,9 +511,7 @@ Now re[G]vealed in [Bm]You our [A]Christ</textarea>
                 document.getElementById('targetCapoInfo').innerText = '';
             }
 
-            // Akkoorden passen zich aan op zowel extra toonhoogte als verschil in capo
             const chordShift = currentPitchShift + (originalCapo - targetCapo);
-            // De klinkende toonsoort ({key}) en tabs veranderen alleen bij een echte toonhoogtewijziging (currentPitchShift)
             const keyAndTabShift = currentPitchShift;
 
             let transformedInput = transposeKeyDirective(input, keyAndTabShift);
