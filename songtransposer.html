@@ -1,0 +1,572 @@
+<!DOCTYPE html>
+<html lang="nl" data-theme="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ChordPro & OnSong Transposer</title>
+    <style>
+        :root {
+            --bg-color: #f8fafc;
+            --card-bg: #ffffff;
+            --text-color: #1e293b;
+            --text-muted: #64748b;
+            --primary: #3b82f6;
+            --primary-hover: #2563eb;
+            --success: #10b981;
+            --success-hover: #059669;
+            --border-color: #cbd5e1;
+            --chord-color: #2563eb;
+            --code-bg: #f1f5f9;
+        }
+
+        [data-theme="dark"] {
+            --bg-color: #0f172a;
+            --card-bg: #1e293b;
+            --text-color: #f8fafc;
+            --text-muted: #94a3b8;
+            --primary: #60a5fa;
+            --primary-hover: #3b82f6;
+            --success: #34d399;
+            --success-hover: #10b981;
+            --border-color: #334155;
+            --chord-color: #60a5fa;
+            --code-bg: #090d16;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            transition: background-color 0.2s, color 0.2s, border-color 0.2s;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 950px;
+            background: var(--card-bg);
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+            padding: 24px;
+            border: 1px solid var(--border-color);
+        }
+
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 24px;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 16px;
+        }
+
+        h1 {
+            font-size: 1.5rem;
+            font-weight: 700;
+        }
+
+        .theme-toggle {
+            background: none;
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.9rem;
+        }
+
+        .theme-toggle:hover {
+            border-color: var(--primary);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 16px;
+            margin-bottom: 20px;
+        }
+
+        .control-group {
+            background: var(--code-bg);
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .control-group label {
+            display: block;
+            font-size: 0.85rem;
+            font-weight: 600;
+            margin-bottom: 8px;
+            color: var(--text-muted);
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 8px;
+            align-items: center;
+        }
+
+        button.action-btn {
+            background: var(--primary);
+            color: white;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        button.action-btn:hover {
+            background: var(--primary-hover);
+        }
+
+        .value-display {
+            font-weight: bold;
+            min-width: 30px;
+            text-align: center;
+        }
+
+        .options-bar {
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+
+        .editor-section {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 16px;
+        }
+
+        @media (max-width: 768px) {
+            .editor-section {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .pane {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .pane-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+
+        .pane label {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        .copy-btn {
+            background: var(--success);
+            color: white;
+            border: none;
+            padding: 4px 10px;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .copy-btn:hover {
+            background: var(--success-hover);
+        }
+
+        textarea, .output-box {
+            width: 100%;
+            height: 380px;
+            padding: 12px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            background: var(--card-bg);
+            color: var(--text-color);
+            font-family: monospace;
+            font-size: 0.95rem;
+            resize: vertical;
+            line-height: 1.5;
+        }
+
+        .output-box {
+            white-space: pre-wrap;
+            overflow-y: auto;
+            background: var(--code-bg);
+        }
+
+        .chord {
+            color: var(--chord-color);
+            font-weight: bold;
+        }
+        
+        .comment {
+            color: var(--text-muted);
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <header>
+            <h1>ChordPro & OnSong Transposer</h1>
+            <button class="theme-toggle" id="themeToggleBtn" onclick="toggleTheme()">🌓 Thema</button>
+        </header>
+
+        <div class="controls-grid">
+            <!-- Toonhoogte Transponeren -->
+            <div class="control-group">
+                <label>Extra Toonhoogte (Semitoon)</label>
+                <div class="btn-group">
+                    <button class="action-btn" onclick="adjustPitch(-1)">-</button>
+                    <span class="value-display" id="pitchVal">0</span>
+                    <button class="action-btn" onclick="adjustPitch(1)">+</button>
+                    <button class="action-btn" style="background:var(--text-muted); margin-left:auto;" onclick="resetPitch()">Reset</button>
+                </div>
+            </div>
+
+            <!-- Originele Capo Positie -->
+            <div class="control-group">
+                <label>Originele Capo (Fret) <span style="font-weight:normal; font-size:0.75rem;" id="detectedInfo"></span></label>
+                <div class="btn-group">
+                    <button class="action-btn" onclick="adjustOriginalCapo(-1)">-</button>
+                    <span class="value-display" id="origCapoVal">0</span>
+                    <button class="action-btn" onclick="adjustOriginalCapo(1)">+</button>
+                </div>
+            </div>
+
+            <!-- Jouw Capo Positie -->
+            <div class="control-group">
+                <label>Jouw Capo (Fret) <span style="font-weight:normal; font-size:0.75rem;" id="targetCapoInfo"></span></label>
+                <div class="btn-group">
+                    <button class="action-btn" onclick="adjustTargetCapo(-1)">-</button>
+                    <span class="value-display" id="targetCapoVal">0</span>
+                    <button class="action-btn" onclick="adjustTargetCapo(1)">+</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="options-bar">
+            <input type="checkbox" id="onsongToggle" checked onchange="processChordPro()">
+            <label for="onsongToggle" style="cursor:pointer;">Converteer invoer van OnSong-formaat naar ChordPro</label>
+        </div>
+
+        <div class="editor-section">
+            <div class="pane">
+                <label for="chordproInput">Invoer:</label>
+                <textarea id="chordproInput" placeholder="Voer hier je tekst in..." oninput="processChordPro()">Title: What a beautiful Name it is
+Artist: Hillsong Worship
+Key: [D]
+Original Key: D
+Book: Camp 2022, Trinity, Slow
+
+{SOT}
+E:--8-10-8-|-8-7-------------
+B:---------------8-10-8------
+G:---------------------------
+{EOT}
+
+Verse 1:
+[D]You were the Word at the beginning
+One with [G]God the [Bm]Lord Most [A]High
+[Bm]Your hidden glory [A/C#]in crea[D]tion
+Now re[G]vealed in [Bm]You our [A]Christ</textarea>
+            </div>
+            <div class="pane">
+                <div class="pane-header">
+                    <label>Getransponeerde Uitvoer:</label>
+                    <button class="copy-btn" id="copyBtn" onclick="copyOutputToClipboard()">Kopieer</button>
+                </div>
+                <div id="chordproOutput" class="output-box"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentPitchShift = 0;
+        let originalCapo = 0;
+        let targetCapo = 0;
+        let manualOriginalCapoOverride = false;
+        let manualTargetOverride = false;
+        let rawPlainOutput = "";
+
+        const notesSharp = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+        const notesFlat  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            const currentTheme = html.getAttribute('data-theme');
+            const newTheme = currentTheme === 'dark' ? 'light' : 'dark';
+            html.setAttribute('data-theme', newTheme);
+            localStorage.setItem('theme', newTheme);
+        }
+
+        (function() {
+            const savedTheme = localStorage.getItem('theme');
+            if (savedTheme) {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            } else if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+                document.documentElement.setAttribute('data-theme', 'dark');
+            }
+        })();
+
+        function adjustPitch(amount) {
+            currentPitchShift = (currentPitchShift + amount + 12) % 12;
+            if (currentPitchShift > 6) currentPitchShift -= 12;
+            document.getElementById('pitchVal').innerText = (currentPitchShift > 0 ? '+' : '') + currentPitchShift;
+            processChordPro();
+        }
+
+        function resetPitch() {
+            currentPitchShift = 0;
+            document.getElementById('pitchVal').innerText = '0';
+            processChordPro();
+        }
+
+        function adjustOriginalCapo(amount) {
+            manualOriginalCapoOverride = true;
+            originalCapo = Math.max(0, originalCapo + amount);
+            document.getElementById('origCapoVal').innerText = originalCapo;
+            document.getElementById('detectedInfo').innerText = '(handmatig)';
+            processChordPro();
+        }
+
+        function adjustTargetCapo(amount) {
+            manualTargetOverride = true;
+            targetCapo = Math.max(0, targetCapo + amount);
+            document.getElementById('targetCapoVal').innerText = targetCapo;
+            document.getElementById('targetCapoInfo').innerText = '(handmatig)';
+            processChordPro();
+        }
+
+        function convertOnSongToChordPro(text) {
+            let lines = text.split('\n');
+            let inTabBlock = false;
+
+            let convertedLines = lines.map(line => {
+                let trimmed = line.trim();
+                if (!trimmed) return '';
+
+                if (/^\{SOT\}$/i.test(trimmed)) {
+                    inTabBlock = true;
+                    return '{SOT}';
+                }
+                if (/^\{EOT\}$/i.test(trimmed)) {
+                    inTabBlock = false;
+                    return '{EOT}';
+                }
+
+                if (inTabBlock || /^[eEaAdDgGbB]\s*:\s*[-|\d\s]+$/.test(trimmed)) {
+                    return line;
+                }
+
+                let metaMatch = trimmed.match(/^([a-zA-Z\s]+):\s*(.+)$/);
+                if (metaMatch) {
+                    let key = metaMatch[1].trim().toLowerCase();
+                    let val = metaMatch[2].trim().replace(/\[|\]/g, ''); 
+                    
+                    if (['title', 'artist', 'key', 'capo', 'tempo', 'time'].includes(key)) {
+                        return `{${key}: ${val}}`;
+                    } else {
+                        return `{c: ${metaMatch[1].trim()}: ${val}}`;
+                    }
+                }
+
+                if (trimmed.endsWith(':') || /^\[[A-Za-z0-9\s\-]+\]$/.test(trimmed)) {
+                    let sectionName = trimmed.endsWith(':') ? trimmed.slice(0, -1) : trimmed.substring(1, trimmed.length - 1);
+                    return `{c: ${sectionName}}`;
+                }
+
+                return line;
+            });
+            return convertedLines.join('\n');
+        }
+
+        function transposeChord(chord, semitones) {
+            const match = chord.match(/^([A-G][#b]?)(.*?)(\/[A-G][#b]?)?$/);
+            if (!match) return chord;
+
+            let root = match[1];
+            let suffix = match[2] || '';
+            let bass = match[3] || '';
+
+            let transposedRoot = shiftNote(root, semitones);
+            let transposedBass = bass ? '/' + shiftNote(bass.substring(1), semitones) : '';
+
+            return transposedRoot + suffix + transposedBass;
+        }
+
+        function shiftNote(note, semitones) {
+            let index = notesSharp.indexOf(note);
+            if (index === -1) index = notesFlat.indexOf(note);
+            if (index === -1) return note;
+
+            let newIndex = (index + semitones) % 12;
+            if (newIndex < 0) newIndex += 12;
+            return notesSharp[newIndex];
+        }
+
+        function shiftTabLine(line, semitones) {
+            const match = line.match(/^(\s*[eEaAdDgGbB][#b]?\s*:)(.*)$/);
+            if (!match) return line;
+
+            const prefix = match[1];
+            const tabBody = match[2].replace(/\d+/g, (numStr) => {
+                const fret = parseInt(numStr, 10);
+                return String(Math.max(0, fret + semitones));
+            });
+
+            return prefix + tabBody;
+        }
+
+        function transposeTabBlocks(text, semitones) {
+            if (semitones === 0) return text;
+            return text.replace(/(\{SOT\})([\s\S]*?)(\{EOT\})/gi, (fullMatch, startTag, body, endTag) => {
+                const shiftedBody = body
+                    .split('\n')
+                    .map(line => shiftTabLine(line, semitones))
+                    .join('\n');
+                return `${startTag}${shiftedBody}${endTag}`;
+            });
+        }
+
+        function transposeKeyDirective(text, semitones) {
+            return text.replace(/\{key:\s*\[?([A-G][#b]?m?)\]?\s*\}/gi, (match, keyVal) => {
+                const isMinor = keyVal.endsWith('m') && !keyVal.endsWith('dim');
+                const root = isMinor ? keyVal.slice(0, -1) : keyVal;
+                const transposedRoot = transposeChord(root, semitones);
+                return `{key: ${transposedRoot}${isMinor ? 'm' : ''}}`;
+            });
+        }
+
+        function isChordOnlyLine(line) {
+            const trimmed = line.trim();
+            if (!trimmed) return false;
+            if (/^\{(SOT|EOT)\}$/i.test(trimmed)) return false;
+
+            const tokens = trimmed.split(/\s+/);
+            return tokens.every(token =>
+                /^[A-G][#b]?(m|maj|min|dim|aug|sus|add|[0-9])*(\/[A-G][#b]?(m|maj|min|dim|aug|sus|add|[0-9])*)?$/.test(token)
+            );
+        }
+
+        function transposeChordLine(line, semitones) {
+            return line.replace(/([A-G][#b]?(?:m|maj|min|dim|aug|sus|add|[0-9])*(?:\/[A-G][#b]?(?:m|maj|min|dim|aug|sus|add|[0-9])*)?)/g, (match) => {
+                const parts = match.split('/');
+                const mainTransposed = transposeChord(parts[0], semitones);
+                if (parts.length === 1) return mainTransposed;
+
+                const bassMatch = parts[1].match(/^([A-G][#b]?)(.*)$/);
+                if (!bassMatch) return match;
+                const transposedBass = transposeChord(bassMatch[1], semitones) + (bassMatch[2] || '');
+                return `${mainTransposed}/${transposedBass}`;
+            });
+        }
+
+        function transposeChordLines(text, semitones) {
+            return text
+                .split('\n')
+                .map(line => (isChordOnlyLine(line) ? transposeChordLine(line, semitones) : line))
+                .join('\n');
+        }
+
+        function processChordPro() {
+            let input = document.getElementById('chordproInput').value;
+            const outputDiv = document.getElementById('chordproOutput');
+            const isOnSong = document.getElementById('onsongToggle').checked;
+
+            if (isOnSong) {
+                input = convertOnSongToChordPro(input);
+            }
+
+            if (!manualOriginalCapoOverride) {
+                const capoMatch = input.match(/\{capo:\s*(\d+)\}/i);
+                if (capoMatch) {
+                    originalCapo = parseInt(capoMatch[1], 10);
+                    document.getElementById('origCapoVal').innerText = originalCapo;
+                    document.getElementById('detectedInfo').innerText = '(uit tekst)';
+                } else {
+                    originalCapo = 0;
+                    document.getElementById('origCapoVal').innerText = originalCapo;
+                    document.getElementById('detectedInfo').innerText = '';
+                }
+            }
+
+            if (!manualTargetOverride) {
+                targetCapo = originalCapo;
+                document.getElementById('targetCapoVal').innerText = targetCapo;
+                document.getElementById('targetCapoInfo').innerText = '';
+            }
+
+            // Akkoorden passen zich aan op zowel extra toonhoogte als verschil in capo
+            const chordShift = currentPitchShift + (originalCapo - targetCapo);
+            // De klinkende toonsoort ({key}) en tabs veranderen alleen bij een echte toonhoogtewijziging (currentPitchShift)
+            const keyAndTabShift = currentPitchShift;
+
+            let transformedInput = transposeKeyDirective(input, keyAndTabShift);
+            if (/\{capo:\s*\d+\}/i.test(transformedInput)) {
+                transformedInput = transformedInput.replace(/\{capo:\s*\d+\}/i, `{capo: ${targetCapo}}`);
+            }
+            transformedInput = transposeTabBlocks(transformedInput, keyAndTabShift);
+            transformedInput = transposeChordLines(transformedInput, chordShift);
+
+            rawPlainOutput = transformedInput.replace(/\[(.*?)\]/g, (match, chord) => {
+                if (chord.startsWith("c: ") || chord.includes(": ")) {
+                    return `[${chord}]`; 
+                }
+                const transposed = transposeChord(chord.trim(), chordShift);
+                return `[${transposed}]`;
+            });
+
+            let processed = escapeHtml(transformedInput).replace(/\[(.*?)\]/g, (match, chord) => {
+                let cleanChord = chord.replace(/&quot;/g, '"');
+                if (cleanChord.startsWith("c: ") || cleanChord.includes(": ")) {
+                    return `<br><span class="comment">${cleanChord.replace("c: ", "")}</span><br>`;
+                }
+                const transposed = transposeChord(cleanChord.trim(), chordShift);
+                return `<span class="chord">[${transposed}]</span>`;
+            });
+
+            outputDiv.innerHTML = processed;
+        }
+
+        function copyOutputToClipboard() {
+            navigator.clipboard.writeText(rawPlainOutput).then(() => {
+                const btn = document.getElementById('copyBtn');
+                btn.innerText = 'Gekopieerd!';
+                setTimeout(() => {
+                    btn.innerText = 'Kopieer';
+                }, 2000);
+            }).catch(err => {
+                alert('Kon niet kopiëren naar klembord.');
+            });
+        }
+
+        function escapeHtml(text) {
+            return text
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#039;");
+        }
+
+        window.onload = processChordPro;
+    </script>
+</body>
+</html>
